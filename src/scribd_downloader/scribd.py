@@ -165,7 +165,7 @@ BATCH_READY_SCRIPT = r"""mw:({start, end}) => {
   const pages = Object.values(window.docManager.pages || {}).filter(Boolean).sort((a, b) => a.pageNum - b.pageNum);
   return pages.slice(start, end).every((page) => {
     const inner = page.innerPageElem;
-    if (!inner || !inner.isConnected || inner.childElementCount === 0) return false;
+    if (!inner || !inner.isConnected) return false;
     return Array.from(inner.querySelectorAll("img")).every(
       (image) => image.complete && image.naturalWidth > 0
     );
@@ -311,11 +311,15 @@ PREPARE_PRINT_SCRIPT = r"""mw:({pageCount}) => {
         `to ${format(rect.width)}x${format(rect.height)}`
       );
     }
-    if (element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight) {
-      layoutFailures.push(
-        `page ${page.pageNum} content ${element.scrollWidth}x${element.scrollHeight} exceeds visible box ` +
-        `${element.clientWidth}x${element.clientHeight}`
-      );
+    const innerEl = page.innerPageElem;
+    if (innerEl) {
+      const innerRect = innerEl.getBoundingClientRect();
+      if (innerRect.width > rect.width + 1 || innerRect.height > rect.height + 1) {
+        layoutFailures.push(
+          `page ${page.pageNum} visual content ${format(innerRect.width)}x${format(innerRect.height)} exceeds visible box ` +
+          `${format(rect.width)}x${format(rect.height)}`
+        );
+      }
     }
   }
   return {renderedPages: root.children.length, width, height, layoutFailures};
